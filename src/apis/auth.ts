@@ -85,6 +85,7 @@ export async function logout(): Promise<void> {
 
 export type User = {
   userId?: string | number;
+  name?: string | null;
   firstName?: string | null;
   lastName?: string | null;
   role?: string;
@@ -93,7 +94,6 @@ export type User = {
   isProfileCompleted?: boolean;
   displayName?: string | null;
   imgUrl?: string | null;
-  // Added optional fields that may be present from backend and are used in UI
   img?: string | null;
   isConsentAccepted?: boolean;
   gender?: string;

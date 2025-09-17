@@ -13,7 +13,8 @@ export type ProfileFormValues = {
   gender?: "MALE" | "FEMALE" | "OTHER" | string | null
   displayName?: string | null
   isConsentAccepted?: boolean
-  img?: string | null
+  imgUrl?: string | null
+  status?: string | null
 }
 
 export function ProfileForm({ defaultValues, onSubmit, onCancel, loading, error }: {
@@ -23,8 +24,10 @@ export function ProfileForm({ defaultValues, onSubmit, onCancel, loading, error 
   loading?: boolean
   error?: string
 }) {
-  const [values, setValues] = React.useState<ProfileFormValues>(defaultValues || {})
-  React.useEffect(() => { setValues(defaultValues || {}) }, [defaultValues])
+  const [values, setValues] = React.useState<ProfileFormValues>(() => defaultValues || {})
+  React.useEffect(() => {
+    if (defaultValues) setValues(defaultValues)
+  }, [defaultValues])
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -35,20 +38,24 @@ export function ProfileForm({ defaultValues, onSubmit, onCancel, loading, error 
     <form className="grid gap-4" onSubmit={handleSubmit}>
       {error ? <p className="text-red-500 text-sm">{error}</p> : null}
 
+      <div className="grid gap-2">
+        <Label htmlFor="img">Image</Label>
+        <ImageUploader value={values.imgUrl ?? ""} onChange={(url) => setValues(v => ({ ...v, imgUrl: url }))} disabled={loading} />
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="grid gap-2">
-          <Label htmlFor="firstName">First name</Label>
-          <Input id="firstName" value={values.firstName ?? ""} onChange={(e) => setValues(v => ({ ...v, firstName: e.target.value }))} disabled={loading} />
+    <Label htmlFor="firstName">First name</Label>
+    <Input id="firstName" placeholder="First name" value={values.firstName ?? ""} onChange={(e) => setValues(v => ({ ...v, firstName: e.target.value }))} disabled={loading} />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="lastName">Last name</Label>
-          <Input id="lastName" value={values.lastName ?? ""} onChange={(e) => setValues(v => ({ ...v, lastName: e.target.value }))} disabled={loading} />
+    <Label htmlFor="lastName">Last name</Label>
+    <Input id="lastName" placeholder="Last name" value={values.lastName ?? ""} onChange={(e) => setValues(v => ({ ...v, lastName: e.target.value }))} disabled={loading} />
         </div>
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor="displayName">Display name</Label>
-        <Input id="displayName" value={values.displayName ?? ""} onChange={(e) => setValues(v => ({ ...v, displayName: e.target.value }))} disabled={loading} />
+  <Label htmlFor="displayName">Display name</Label>
+  <Input id="displayName" placeholder="Display name appears on your profile" value={values.displayName ?? ""} onChange={(e) => setValues(v => ({ ...v, displayName: e.target.value }))} disabled={loading} />
       </div>
 
       <div className="grid gap-2">
@@ -62,15 +69,20 @@ export function ProfileForm({ defaultValues, onSubmit, onCancel, loading, error 
           </SelectContent>
         </Select>
       </div>
-
-      <div className="grid gap-2">
-        <Label htmlFor="img">Image</Label>
-        <ImageUploader value={values.img ?? ""} onChange={(url) => setValues(v => ({ ...v, img: url }))} disabled={loading} />
-      </div>
-
       <div className="grid gap-2">
         <label className="inline-flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={Boolean(values.isConsentAccepted)} onChange={(e) => setValues(v => ({ ...v, isConsentAccepted: e.target.checked }))} disabled={loading} />
+          <input
+            type="checkbox"
+            checked={String(values?.status || "").toLowerCase() === "active"}
+            onChange={(e) =>
+              setValues((v) => ({
+                ...v,
+                status: e.target.checked ? "Active" : "Inactive",
+                isConsentAccepted: e.target.checked,
+              }))
+            }
+            disabled={loading}
+          />
           <span>Accept consent</span>
         </label>
       </div>

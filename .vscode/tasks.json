@@ -1,0 +1,21 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Type check",
+			"type": "shell",
+			"command": "npm run -s type-check || npm run -s build --no-lint",
+			"problemMatcher": [
+				"$tsc"
+			]
+		},
+		{
+			"label": "Type check",
+			"type": "shell",
+			"command": "npm run -s build --no-lint",
+			"problemMatcher": [
+				"$tsc"
+			]
+		}
+	]
+}

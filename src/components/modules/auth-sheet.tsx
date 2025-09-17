@@ -15,7 +15,7 @@ import {
   loginWithPassword,
   getSession,
 } from "@/apis/auth";
-import { updateUser } from "@/apis/users";
+import { updateUser, getUser } from "@/apis/users";
 import {
   ProfileForm,
   type ProfileFormValues,
@@ -41,10 +41,13 @@ function getErrorMessage(e: unknown): string {
 export function AuthSheet({ open, onOpenChange, locale }: AuthSheetProps) {
   const withLc = (path: string) => `/${locale}${path}`;
 
-  const [auth, setAuth] = useState<{ loading: boolean; loggedIn: boolean }>({
-    loading: true,
-    loggedIn: false,
-  });
+  const [auth, setAuth] = useState<{ loading: boolean; loggedIn: boolean; user?: { displayName?: string | null } | undefined }>(
+    {
+      loading: true,
+      loggedIn: false,
+      user: undefined,
+    }
+  );
   const [view, setView] = useState<View>("email");
   const [emailForOtp, setEmailForOtp] = useState("");
   const [loading, setLoading] = useState(false);
@@ -70,15 +73,36 @@ export function AuthSheet({ open, onOpenChange, locale }: AuthSheetProps) {
 
   useEffect(() => {
     let mounted = true;
-    isLoggedIn()
-      .then(
-        (logged) => mounted && setAuth({ loading: false, loggedIn: logged })
-      )
-      .catch(() => mounted && setAuth({ loading: false, loggedIn: false }));
+    (async () => {
+      try {
+        const session = await getSession();
+        if (!mounted) return;
+        setAuth({ loading: false, loggedIn: session.isLoggedIn, user: session.user as any });
+      } catch {
+        if (!mounted) return;
+        setAuth({ loading: false, loggedIn: false, user: undefined });
+      }
+    })();
     return () => {
       mounted = false;
     };
   }, []);
+
+  function normalizeUserPayload(u: any): any {
+    if (!u || typeof u !== "object") return {};
+    if (u?.data?.user && typeof u.data.user === "object") return u.data.user;
+    if (u?.user && typeof u.user === "object") return u.user;
+    if (u?.data && typeof u.data === "object") return u.data;
+    return u;
+  }
+
+  function pick<T = unknown>(obj: any, keys: string[], fallback?: T): any {
+    for (const k of keys) {
+      const v = obj?.[k];
+      if (v !== undefined && v !== null && String(v).length > 0) return v;
+    }
+    return fallback;
+  }
 
   async function handleRequestEmail(email: string) {
     setLoading(true);
@@ -103,7 +127,7 @@ export function AuthSheet({ open, onOpenChange, locale }: AuthSheetProps) {
     try {
       const res = await verifyEmailOtp(emailForOtp, otp);
       if ((res?.success ?? true) !== false) {
-        setAuth({ loading: false, loggedIn: true });
+  setAuth((prev) => ({ loading: false, loggedIn: true, user: prev.user }));
         notifyAuthChange(true);
         let uid: string | number | undefined = res?.userId;
         try {
@@ -117,13 +141,15 @@ export function AuthSheet({ open, onOpenChange, locale }: AuthSheetProps) {
                 window.localStorage.setItem("userId", String(uid));
             } catch {}
             const user = session.user || {};
+            const statusVal = (user as any)?.status || (user?.isConsentAccepted ? "ACTIVE" : null);
             setProfileDefaults({
               firstName: user.firstName ?? null,
               lastName: user.lastName ?? null,
-              displayName: user.displayName ?? null,
+              displayName: user.displayName ?? user.name ?? null,
               gender: user.gender ?? "OTHER",
               isConsentAccepted: Boolean(user.isConsentAccepted),
-              img: user.img ?? user.imgUrl ?? null,
+              imgUrl: user.img ?? user.imgUrl ?? null,
+              status: statusVal,
             });
             setView("register");
             return;
@@ -153,7 +179,6 @@ export function AuthSheet({ open, onOpenChange, locale }: AuthSheetProps) {
       }
     } catch (e: unknown) {
       const msg = getErrorMessage(e);
-      // If backend /authen/verify responds with status 500, show password login
       if (msg.includes(": 500") || /\b500\b/.test(msg)) {
         setView("login");
         setError(undefined);
@@ -189,7 +214,7 @@ export function AuthSheet({ open, onOpenChange, locale }: AuthSheetProps) {
     try {
       const res = await loginWithPassword(values.email, values.password);
       if ((res?.success ?? true) !== false) {
-        setAuth({ loading: false, loggedIn: true });
+  setAuth((prev) => ({ loading: false, loggedIn: true, user: prev.user }));
         notifyAuthChange(true);
         const uid = res.userId;
         try {
@@ -228,7 +253,7 @@ export function AuthSheet({ open, onOpenChange, locale }: AuthSheetProps) {
         displayName: values.displayName ?? null,
         isConsentAccepted: Boolean(values.isConsentAccepted),
         isProfileCompleted: true,
-        img: values.img ?? null,
+        imgUrl: values.imgUrl ?? null,
       };
       await updateUser(uid, payload);
       notifyAuthChange(true);
@@ -252,7 +277,7 @@ export function AuthSheet({ open, onOpenChange, locale }: AuthSheetProps) {
     try {
       window.localStorage.removeItem("userId");
     } catch {}
-    setAuth({ loading: false, loggedIn: false });
+  setAuth({ loading: false, loggedIn: false, user: undefined });
     notifyAuthChange(false);
     onOpenChange(false);
     window.location.href = withLc("");
@@ -263,14 +288,48 @@ export function AuthSheet({ open, onOpenChange, locale }: AuthSheetProps) {
     setLoading(true);
     try {
       const session = await getSession();
-      const u = session.user || {};
+      let uid: string | number | undefined = session.user?.userId || undefined;
+      try {
+        const stored = window.localStorage.getItem("userId");
+        if (stored) uid = stored;
+      } catch {}
+      let u: any = session.user || {};
+      if (uid != null) {
+        try {
+          u = await getUser(uid);
+        } catch {
+          // fall back to session user if fetching fails
+          u = session.user || {};
+        }
+      }
+      let n = normalizeUserPayload(u);
+      const hasAny =
+        n && (
+          n.firstName ||
+          n.lastName ||
+          n.displayName ||
+          n.name ||
+          n.gender ||
+          n.imgUrl ||
+          n.img
+        );
+      if (!hasAny && session.user) {
+        n = normalizeUserPayload(session.user);
+      }
+      const consentVal = Boolean(
+        pick(n, ["isConsentAccepted", "consent", "hasConsent"], false)
+      );
+      const statusVal =
+        pick(n, ["status", "accountStatus", "state"]) ?? (consentVal ? "ACTIVE" : null);
       setProfileDefaults({
-        firstName: u.firstName ?? null,
-        lastName: u.lastName ?? null,
-        displayName: u.displayName ?? null,
-        gender: u.gender ?? "OTHER",
-        isConsentAccepted: Boolean(u.isConsentAccepted),
-        img: u.img ?? u.imgUrl ?? null,
+        firstName: pick(n, ["firstName", "firstname", "first_name"]) ?? null,
+        lastName: pick(n, ["lastName", "lastname", "last_name"]) ?? null,
+        displayName: pick(n, ["displayName", "display_name", "name"]) ?? null,
+        gender: pick(n, ["gender"], "OTHER") || "OTHER",
+        isConsentAccepted: consentVal,
+        imgUrl:
+          pick(n, ["imgUrl", "img", "image", "avatar", "photoUrl"]) ?? null,
+        status: statusVal,
       });
       setView("profile");
     } catch (e: unknown) {
@@ -297,11 +356,10 @@ export function AuthSheet({ open, onOpenChange, locale }: AuthSheetProps) {
         gender: values.gender ?? null,
         displayName: values.displayName ?? null,
         isConsentAccepted: Boolean(values.isConsentAccepted),
-        img: values.img ?? null,
+        imgUrl: values.imgUrl ?? null,
       };
       await updateUser(uid, payload);
       notifyAuthChange(true);
-      // stay on the form with updated defaults
       setProfileDefaults(values);
     } catch (e: unknown) {
       const msg = getErrorMessage(e);
@@ -322,7 +380,7 @@ export function AuthSheet({ open, onOpenChange, locale }: AuthSheetProps) {
               ? "Complete your profile"
               : "Account settings"
             : auth.loggedIn
-            ? "Profile"
+            ? `${auth.user?.displayName || "User"}'s Profile`
             : view === "login"
             ? "Sign in"
             : "Continue with email"}
