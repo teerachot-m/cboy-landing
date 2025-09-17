@@ -1,14 +1,15 @@
-import Image from "next/image"
-import { Card, CardContent } from "@/components/ui/card"
-import type { Locale } from "@/libs/i18n"
-import { formatCurrency } from "@/libs/utils"
+import Image from "next/image";
+import { Card, CardContent } from "@/components/ui/card";
+import type { Locale } from "@/libs/i18n";
+import { formatCurrency } from "@/libs/utils";
+import { Marquee3D } from "@/components/pages/marquee3d";
 
 export type Product = {
-  id: string
-  title: string
-  price: number
-  image: string
-}
+  id: string;
+  title: string;
+  price: number;
+  image: string;
+};
 
 export function ProductCard({ p, locale }: { p: Product; locale: Locale }) {
   return (
@@ -25,9 +26,11 @@ export function ProductCard({ p, locale }: { p: Product; locale: Locale }) {
       <CardContent className="px-0">
         <div className="mt-3 flex items-center justify-between">
           <p className="text-sm">{p.title}</p>
-          <p className="text-sm font-semibold">{formatCurrency(p.price, locale)}</p>
+          <p className="text-sm font-semibold">
+            {formatCurrency(p.price, locale)}
+          </p>
         </div>
       </CardContent>
     </Card>
-  )
+  );
 }

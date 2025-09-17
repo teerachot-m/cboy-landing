@@ -1,54 +1,64 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { Menu, Bell, Search, ShoppingBag, User, Zap } from "lucide-react"
-import { Button } from "../../ui/button"
-import { Sheet, SheetTrigger, SheetContent, SheetTitle } from "../../ui/sheet"
-import { t, type Locale } from "@/libs/i18n"
-import { LocaleSwitcher } from "@/components/layouts/Navbar/locale-switcher"
-import { cn } from "@/libs/utils"
-import { useEffect, useState } from "react"
-import { AuthSheet } from "@/components/modules/auth-sheet"
-import { getSession } from "@/apis/auth"
+import Link from "next/link";
+import { Menu, Bell, Search, ShoppingBag, User } from "lucide-react";
+import { Button } from "../../ui/button";
+import { Sheet, SheetTrigger, SheetContent, SheetTitle } from "../../ui/sheet";
+import { t, type Locale } from "@/libs/i18n";
+import { LocaleSwitcher } from "@/components/layouts/Navbar/locale-switcher";
+import { cn } from "@/libs/utils";
+import { useEffect, useState } from "react";
+import { AuthSheet } from "@/components/modules/auth-sheet";
+import { getSession } from "@/apis/auth";
 
-export function TopNavbar({ locale, initialLoggedIn = false }: { locale: Locale; initialLoggedIn?: boolean }) {
-  const L = (key: string) => t(locale, key)
-  const withLc = (path: string) => `/${locale}${path}`
+export function TopNavbar({
+  locale,
+  initialLoggedIn = false,
+}: {
+  locale: Locale;
+  initialLoggedIn?: boolean;
+}) {
+  const L = (key: string) => t(locale, key);
+  const withLc = (path: string) => `/${locale}${path}`;
 
-  const [scrolled, setScrolled] = useState(false)
-  const [profileOpen, setProfileOpen] = useState(false)
-  const [loggedIn, setLoggedIn] = useState(Boolean(initialLoggedIn))
+  const [scrolled, setScrolled] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [loggedIn, setLoggedIn] = useState(Boolean(initialLoggedIn));
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8)
-    onScroll()
-    window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
-  }, [])
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
-    let mounted = true
+    let mounted = true;
     // If SSR said logged in, trust it; otherwise check session once
     if (!initialLoggedIn) {
-      getSession().then((s) => { if (mounted) setLoggedIn(Boolean(s.isLoggedIn)) }).catch(() => {})
+      getSession()
+        .then((s) => {
+          if (mounted) setLoggedIn(Boolean(s.isLoggedIn));
+        })
+        .catch(() => {});
     }
     const onStorage = (e: StorageEvent) => {
-      if (e.key === "userId") setLoggedIn(Boolean(e.newValue))
-    }
+      if (e.key === "userId") setLoggedIn(Boolean(e.newValue));
+    };
     const onAuthChanged = (e: Event) => {
       try {
-        const detail = (e as CustomEvent).detail as { loggedIn?: boolean }
-        if (typeof detail?.loggedIn === "boolean") setLoggedIn(detail.loggedIn)
+        const detail = (e as CustomEvent).detail as { loggedIn?: boolean };
+        if (typeof detail?.loggedIn === "boolean") setLoggedIn(detail.loggedIn);
       } catch {}
-    }
-    window.addEventListener("storage", onStorage)
-    window.addEventListener("auth:changed", onAuthChanged as any)
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("auth:changed", onAuthChanged);
     return () => {
-      mounted = false
-      window.removeEventListener("storage", onStorage)
-      window.removeEventListener("auth:changed", onAuthChanged as any)
-    }
-  }, [initialLoggedIn])
+      mounted = false;
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("auth:changed", onAuthChanged);
+    };
+  }, [initialLoggedIn]);
 
   return (
     <nav
@@ -59,8 +69,24 @@ export function TopNavbar({ locale, initialLoggedIn = false }: { locale: Locale;
     >
       <div className="container flex h-12 items-center justify-between px-5 md:px-6">
         <div className="hidden md:flex items-center gap-4 text-sm">
-          <Link href={withLc("/collections/men")} className={cn(scrolled ? "text-black" : "text-white", "hover:opacity-80")}>{L("navbar.man")}</Link>
-          <Link href={withLc("/collections/women")} className={cn(scrolled ? "text-black" : "text-white", "hover:opacity-80")}>{L("navbar.woman")}</Link>
+          <Link
+            href={withLc("/collections/men")}
+            className={cn(
+              scrolled ? "text-black" : "text-white",
+              "hover:opacity-80"
+            )}
+          >
+            {L("navbar.man")}
+          </Link>
+          <Link
+            href={withLc("/collections/women")}
+            className={cn(
+              scrolled ? "text-black" : "text-white",
+              "hover:opacity-80"
+            )}
+          >
+            {L("navbar.woman")}
+          </Link>
         </div>
 
         <Link
@@ -75,24 +101,57 @@ export function TopNavbar({ locale, initialLoggedIn = false }: { locale: Locale;
 
         <div className="hidden md:flex items-center gap-4 text-sm">
           {loggedIn ? (
-            <Link href={withLc("/profile")} className={cn(scrolled ? "text-black" : "text-white", "hover:opacity-80")}>
+            <Link
+              href={withLc("/profile")}
+              className={cn(
+                scrolled ? "text-black" : "text-white",
+                "hover:opacity-80"
+              )}
+            >
               Member area
             </Link>
           ) : null}
           <LocaleSwitcher current={locale} onDark={!scrolled} />
-          <Button variant="ghost" size="icon" className={cn(scrolled ? "text-black" : "text-white", "hover:opacity-80")} aria-label="Notifications">
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn(
+              scrolled ? "text-black" : "text-white",
+              "hover:opacity-80"
+            )}
+            aria-label="Notifications"
+          >
             <Bell className="size-6" />
           </Button>
-          <Button variant="ghost" size="icon" className={cn(scrolled ? "text-black" : "text-white", "hover:opacity-80")} aria-label="Search">
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn(
+              scrolled ? "text-black" : "text-white",
+              "hover:opacity-80"
+            )}
+            aria-label="Search"
+          >
             <Search className="size-6" />
           </Button>
-          <Button variant="ghost" size="icon" className={cn(scrolled ? "text-black" : "text-white", "hover:opacity-80")} aria-label="Cart">
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn(
+              scrolled ? "text-black" : "text-white",
+              "hover:opacity-80"
+            )}
+            aria-label="Cart"
+          >
             <ShoppingBag className="size-6" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className={cn(scrolled ? "text-black" : "text-white", "hover:opacity-80")}
+            className={cn(
+              scrolled ? "text-black" : "text-white",
+              "hover:opacity-80"
+            )}
             aria-label="Profile"
             onClick={() => setProfileOpen(true)}
           >
@@ -110,9 +169,13 @@ export function TopNavbar({ locale, initialLoggedIn = false }: { locale: Locale;
             <SheetTitle className="sr-only">Navigation menu</SheetTitle>
             <div className="m-5 grid gap-3 text-sm">
               <Link href={withLc("/collections/men")}>{L("navbar.man")}</Link>
-              <Link href={withLc("/collections/women")}>{L("navbar.woman")}</Link>
+              <Link href={withLc("/collections/women")}>
+                {L("navbar.woman")}
+              </Link>
               {loggedIn ? (
-                <Link href={withLc("/profile")} className="hover:opacity-80">Member area</Link>
+                <Link href={withLc("/profile")} className="hover:opacity-80">
+                  Member area
+                </Link>
               ) : null}
               <div className="h-px bg-border my-2" />
               <LocaleSwitcher current={locale} />
@@ -130,8 +193,12 @@ export function TopNavbar({ locale, initialLoggedIn = false }: { locale: Locale;
           <User className="size-6" />
         </Button>
 
-        <AuthSheet open={profileOpen} onOpenChange={setProfileOpen} locale={locale} />
+        <AuthSheet
+          open={profileOpen}
+          onOpenChange={setProfileOpen}
+          locale={locale}
+        />
       </div>
     </nav>
-  )
+  );
 }
